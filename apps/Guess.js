@@ -453,7 +453,8 @@ function getTemplate(flag = true) {
       .container .invert {filter: invert(100%);}
       .container .grayscale {filter: grayscale(100%);}
       #answer-wrap {position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;}
-      #answer-wrap #mask{position:absolute;z-index: 1;border: 1px solid white;box-shadow: 0 0 0 2000px rgba(0,0,0,0.6);}
+      #answer-wrap #shade{position:absolute;top:0;left:0;width:100%;height:100%;z-index: 1;background: rgba(0,0,0,0.6);}
+      #answer-wrap #mask{position:absolute;z-index: 2;border: 1px solid white;}
   </style>
 </head>
 
@@ -462,6 +463,7 @@ function getTemplate(flag = true) {
   <img id="img" src="{{src}}" alt="头像">
   <div id="answer-wrap" style="display: none;">
     <img id="answer-img" src="{{src}}" alt="头像">
+    <div id="shade"></div>
     <div id="mask"></div>
   </div>
 </div>
@@ -624,6 +626,17 @@ if (flag) {
     controlEl.style.transformOrigin = (imgWidth / 2 - imgLeft) + "px " + (imgHeight / 2 - imgTop) + "px";
     controlEl.style.transform = 'rotate(' + (-rotate) + 'deg)';
   }
+  // 全图暗化层用 clip-path 挖出高亮框（含旋转），不依赖 box-shadow 大范围扩散（旋转下盖不住容器四角）
+  const shadeEl = document.getElementById('shade');
+  const rad = -rotate * Math.PI / 180;
+  const cosR = Math.cos(rad), sinR = Math.sin(rad);
+  const cx = imgWidth / 2, cy = imgHeight / 2;
+  const hole = [[imgLeft, imgTop], [imgLeft + size, imgTop], [imgLeft + size, imgTop + size], [imgLeft, imgTop + size]]
+    .map(([x, y]) => {
+      const dx = x - cx, dy = y - cy;
+      return (cx + dx * cosR - dy * sinR).toFixed(2) + 'px ' + (cy + dx * sinR + dy * cosR).toFixed(2) + 'px';
+    });
+  shadeEl.style.clipPath = `polygon(evenodd, 0 0, ${imgWidth}px 0, ${imgWidth}px ${imgHeight}px, 0 ${imgHeight}px, ${hole.join(', ')})`;
   // 答案图不校验裁切坐标，但必须等底图 decode 完再标记完成：
   // 大图未解码完就截图，未绘制部分会露出容器背景色（偶发底部空白条）
   const answerReadyEl = document.getElementById('guess-ready');
