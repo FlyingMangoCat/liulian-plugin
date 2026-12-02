@@ -199,6 +199,11 @@ async function guessRender(type, data, imgType = "jpeg") {
       });
     }
     let body = await page.$("#container");
+    // 截图前把视口扩到元素实际大小：超出视口的内容在 captureBeyondViewport 下可能不绘制（normal 模式题图曾整张只剩底色）
+    const box = await body.boundingBox();
+    if (box) {
+      await page.setViewport({ width: Math.ceil(box.width), height: Math.ceil(box.height) });
+    }
     let randData = { type: imgType, encoding: "base64" };
     if (imgType === "jpeg") randData.quality = 90;
     if (imgType === "png") randData.omitBackground = true;
@@ -453,7 +458,7 @@ function getTemplate(flag = true) {
       .container .invert {filter: invert(100%);}
       .container .grayscale {filter: grayscale(100%);}
       #answer-wrap {position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;}
-      #answer-wrap #shade{position:absolute;top:0;left:0;width:100%;height:100%;z-index: 1;background: rgba(0,0,0,0.6);}
+      #answer-wrap #shade{position:absolute;top:0;left:0;width:100%;height:100%;z-index: 1;display:block;}
       #answer-wrap #mask{position:absolute;z-index: 2;border: 1px solid white;}
   </style>
 </head>
@@ -463,7 +468,7 @@ function getTemplate(flag = true) {
   <img id="img" src="{{src}}" alt="头像">
   <div id="answer-wrap" style="display: none;">
     <img id="answer-img" src="{{src}}" alt="头像">
-    <div id="shade"></div>
+    <svg id="shade" preserveAspectRatio="none"><path id="shade-hole" fill="rgba(0,0,0,0.6)" fill-rule="evenodd"/></svg>
     <div id="mask"></div>
   </div>
 </div>
@@ -626,17 +631,19 @@ if (flag) {
     controlEl.style.transformOrigin = (imgWidth / 2 - imgLeft) + "px " + (imgHeight / 2 - imgTop) + "px";
     controlEl.style.transform = 'rotate(' + (-rotate) + 'deg)';
   }
-  // 全图暗化层用 clip-path 挖出高亮框（含旋转），不依赖 box-shadow 大范围扩散（旋转下盖不住容器四角）
-  const shadeEl = document.getElementById('shade');
+  // 全图暗化层用 SVG evenodd 挖出高亮框（含旋转），不用 box-shadow 大范围扩散（旋转下盖不住容器四角），
+  // 也不用 clip-path（元素截图下光栅化不可靠）
+  const shadeSvg = document.getElementById('shade');
+  shadeSvg.setAttribute('viewBox', '0 0 ' + imgWidth + ' ' + imgHeight);
   const rad = -rotate * Math.PI / 180;
   const cosR = Math.cos(rad), sinR = Math.sin(rad);
   const cx = imgWidth / 2, cy = imgHeight / 2;
-  const hole = [[imgLeft, imgTop], [imgLeft + size, imgTop], [imgLeft + size, imgTop + size], [imgLeft, imgTop + size]]
+  const corners = [[imgLeft, imgTop], [imgLeft + size, imgTop], [imgLeft + size, imgTop + size], [imgLeft, imgTop + size]]
     .map(([x, y]) => {
       const dx = x - cx, dy = y - cy;
-      return (cx + dx * cosR - dy * sinR).toFixed(2) + 'px ' + (cy + dx * sinR + dy * cosR).toFixed(2) + 'px';
+      return (cx + dx * cosR - dy * sinR).toFixed(2) + ' ' + (cy + dx * sinR + dy * cosR).toFixed(2);
     });
-  shadeEl.style.clipPath = 'polygon(evenodd, 0 0, ' + imgWidth + 'px 0, ' + imgWidth + 'px ' + imgHeight + 'px, 0 ' + imgHeight + 'px, ' + hole.join(', ') + ')';
+  document.getElementById('shade-hole').setAttribute('d', 'M0 0 H' + imgWidth + ' V' + imgHeight + ' H0 Z M' + corners.join(' L ') + ' Z');
   // 答案图不校验裁切坐标，但必须等底图 decode 完再标记完成：
   // 大图未解码完就截图，未绘制部分会露出容器背景色（偶发底部空白条）
   const answerReadyEl = document.getElementById('guess-ready');

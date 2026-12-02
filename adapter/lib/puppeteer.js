@@ -28,6 +28,7 @@ class Puppeteer {
         '--disable-gpu',
         '--disable-dev-shm-usage',
         '--disable-setuid-sandbox',
+        '--allow-file-access-from-files',
         '--no-first-run',
         '--no-sandbox',
         '--no-zygote'
