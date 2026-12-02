@@ -636,7 +636,7 @@ if (flag) {
       const dx = x - cx, dy = y - cy;
       return (cx + dx * cosR - dy * sinR).toFixed(2) + 'px ' + (cy + dx * sinR + dy * cosR).toFixed(2) + 'px';
     });
-  shadeEl.style.clipPath = `polygon(evenodd, 0 0, ${imgWidth}px 0, ${imgWidth}px ${imgHeight}px, 0 ${imgHeight}px, ${hole.join(', ')})`;
+  shadeEl.style.clipPath = 'polygon(evenodd, 0 0, ' + imgWidth + 'px 0, ' + imgWidth + 'px ' + imgHeight + 'px, 0 ' + imgHeight + 'px, ' + hole.join(', ') + ')';
   // 答案图不校验裁切坐标，但必须等底图 decode 完再标记完成：
   // 大图未解码完就截图，未绘制部分会露出容器背景色（偶发底部空白条）
   const answerReadyEl = document.getElementById('guess-ready');
