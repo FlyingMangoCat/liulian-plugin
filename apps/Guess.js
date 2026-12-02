@@ -362,7 +362,7 @@ export async function guessAvatar(e) {
       guessConfig.answer = guessRender('answer', props);
       guessConfig.timer = setTimeout(() => {
         if (guessConfig.playing) {
-          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (roleIdToName(String(roleId), true) || roleName) + '\n(如有角色未收录或角色名称错误，请联系我们)'], guessConfig);
+          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (roleIdToName(String(roleId), true) || roleName) + '\n(名称不对或缺角色？欢迎 PR 贡献别名/新增角色~)\n[猜角色贡献指南](https://gitee.com/huifeidemangguomao/liulian-plugin/blob/master/docs/%E7%8C%9C%E8%A7%92%E8%89%B2%E8%B4%A1%E7%8C%AE%E6%8C%87%E5%8D%97.md)'], guessConfig);
         }
       }, GAME_TIME_OUT * 1000);
     } else {
@@ -868,7 +868,7 @@ export async function starguessAvatar(e) {
       guessConfig.answer = guessRender('answer', props);
       guessConfig.timer = setTimeout(() => {
         if (guessConfig.playing) {
-          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (starroleIdToName(String(roleId), true) || roleName) + '\n(如有角色未收录或名称错误，请联系我们)'], guessConfig);
+          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (starroleIdToName(String(roleId), true) || roleName) + '\n(名称不对或缺角色？欢迎 PR 贡献别名/新增角色~)\n[猜角色贡献指南](https://gitee.com/huifeidemangguomao/liulian-plugin/blob/master/docs/%E7%8C%9C%E8%A7%92%E8%89%B2%E8%B4%A1%E7%8C%AE%E6%8C%87%E5%8D%97.md)'], guessConfig);
         }
       }, GAME_TIME_OUT * 1000);
     } else {
@@ -1026,7 +1026,7 @@ export async function starguessAvatarCheck(e) {
       guessConfig.answer = guessRender('answer', props);
       guessConfig.timer = setTimeout(() => {
         if (guessConfig.playing) {
-          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (zzzroleIdToName(String(roleId), true) || roleName) + '\n(如有角色未收录或名称错误，请联系我们)'], guessConfig);
+          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (zzzroleIdToName(String(roleId), true) || roleName) + '\n(名称不对或缺角色？欢迎 PR 贡献别名/新增角色~)\n[猜角色贡献指南](https://gitee.com/huifeidemangguomao/liulian-plugin/blob/master/docs/%E7%8C%9C%E8%A7%92%E8%89%B2%E8%B4%A1%E7%8C%AE%E6%8C%87%E5%8D%97.md)'], guessConfig);
         }
       }, GAME_TIME_OUT * 1000);
     } else {
@@ -1187,7 +1187,7 @@ export async function wwguessAvatar(e) {
       guessConfig.answer = guessRender('answer', props);
       guessConfig.timer = setTimeout(() => {
         if (guessConfig.playing) {
-          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (wwroleIdToName(String(roleId), true) || roleName) + '\n(如有角色未收录或名称错误，请联系我们)'], guessConfig);
+          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (wwroleIdToName(String(roleId), true) || roleName) + '\n(名称不对或缺角色？欢迎 PR 贡献别名/新增角色~)\n[猜角色贡献指南](https://gitee.com/huifeidemangguomao/liulian-plugin/blob/master/docs/%E7%8C%9C%E8%A7%92%E8%89%B2%E8%B4%A1%E7%8C%AE%E6%8C%87%E5%8D%97.md)'], guessConfig);
         }
       }, GAME_TIME_OUT * 1000);
     } else {
@@ -1344,7 +1344,7 @@ export async function nteguessAvatar(e) {
       guessConfig.answer = guessRender('answer', props);
       guessConfig.timer = setTimeout(() => {
         if (guessConfig.playing) {
-          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (nteroleIdToName(String(roleId), true) || roleName) + '\n(如有角色未收录或名称错误，请联系我们)'], guessConfig);
+          replayAnswer(e, ['很遗憾，还没有人答对哦，正确答案是：' + (nteroleIdToName(String(roleId), true) || roleName) + '\n(名称不对或缺角色？欢迎 PR 贡献别名/新增角色~)\n[猜角色贡献指南](https://gitee.com/huifeidemangguomao/liulian-plugin/blob/master/docs/%E7%8C%9C%E8%A7%92%E8%89%B2%E8%B4%A1%E7%8C%AE%E6%8C%87%E5%8D%97.md)'], guessConfig);
         }
       }, GAME_TIME_OUT * 1000);
     } else {
