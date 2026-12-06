@@ -1,3 +1,12 @@
+# 0.18.10
+
+* 猜角色词库补录ⁿᵉʷ
+    * 对照上游补录角色别名 31 个条目，减少答案对不上判的情况
+* 依赖升级
+    * puppeteer 24 → 26、image-size 1 → 2（渲染与读图 API 兼容性已核对，接口用法不变）
+    * lodash、axios、moment、yaml、js-yaml、probe-image-size、zod 等例行版本跟进
+    * 传递依赖 ws、follow-redirects、form-data、flatted、ip-address、basic-ftp 同步更新
+
 # 0.18.9
 
 * 榴莲AI 出戏治理
