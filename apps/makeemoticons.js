@@ -327,16 +327,12 @@ export async function biaoQing(e) {
  * @returns {boolean} - 返回true表示成功处理
  */
 export async function biaoQingHelp(e) {
-  // 只在群聊中提供帮助
-  if (!e.isGroup) {
-    return false;
-  } else {
-    // 发送帮助信息，包括使用说明和示例图片
-    await e.reply([
-      segment.at(e.user_id),
-      "\n格式：指令+@QQ/自己/图片\n如：#爬@790621765\n爬自己\n爬+图片,详见下图",
-      segment.image(`./plugins/liulian-plugin/resources/help/bphelp.jpg`),
-    ]);
-    return true; //返回true 阻挡消息不再往下
-  }
+  // 私聊回复不@，群聊带@提示
+  const helpContent = [
+    e.isGroup ? segment.at(e.user_id) : "",
+    "\n格式：指令+@QQ/自己/图片\n如：#爬@790621765\n爬自己\n爬+图片,详见下图",
+    segment.image(`./plugins/liulian-plugin/resources/help/bphelp.jpg`),
+  ];
+  await e.reply(helpContent);
+  return true; //返回true 阻挡消息不再往下
 }
