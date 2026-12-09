@@ -105,6 +105,14 @@ export const helpList = [{
     title: "开启/关闭群B站推送+群号",
     desc: "开启/关闭指定群B站推送"
   }, {
+    icon: 96,
+    title: "开启/关闭B站推送@",
+    desc: "需要有管理员/群主权限"
+  }, {
+    icon: 99,
+    title: "开启/关闭群B站推送@+群号",
+    desc: "需要有管理员/群主权限"
+  }, {
     icon: 29,
     title: "B站推送群列表",
     desc: "查看当前各群B站推送状态"

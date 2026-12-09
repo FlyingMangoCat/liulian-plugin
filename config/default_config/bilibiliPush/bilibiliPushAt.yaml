@@ -1,0 +1,16 @@
+# B站推送 @全体 类型配置
+# 仅对已通过"开启群B站推送@"命令开启的群生效，两边都满足才会在推送时@全体
+# 类型对应关系：
+#   av      视频
+#   word    文字动态
+#   draw    图文动态
+#   article 文章
+#   live    直播
+#   forward 转发
+At:
+    av: false
+    word: false
+    draw: false
+    article: false
+    live: false
+    forward: false

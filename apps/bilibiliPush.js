@@ -635,6 +635,11 @@ export async function changeGroupBilibiliPush(e) {
     return false;
   }
 
+  // 带@的群推送开关由 changeGroupBiliPushAt 处理
+  if (e.msg.includes("推送@")) {
+    return false;
+  }
+
   let commands = e.msg.split("群B站推送");
   let command = commands[0];
   let groupID = commands[1].trim();
@@ -696,6 +701,90 @@ export async function changeGroupBilibiliPush(e) {
 
   savePushJson();
   e.reply(`【${group.group_name}】设置${command}推送成功~`);
+  return true;
+}
+
+// (开启|关闭)B站推送@，本群开关
+export async function changeBiliPushAt(e) {
+  if (!isAllowPushFunc(e)) {
+    return false;
+  }
+
+  if (e.isGroup && !common.isGroupAdmin(e) && !e.isMaster) {
+    e.reply("只有管理员和master才可以操作哦");
+    return true;
+  }
+
+  if (!e.isGroup) {
+    e.reply("推送@全体只有群聊才能用哦");
+    return true;
+  }
+
+  let pushID = e.group_id;
+  let info = PushBilibiliDynamic[pushID];
+  if (!info) {
+    e.reply("你还没在这里开启过B站推送呢");
+    return true;
+  }
+
+  let usage = "本群开关：#开启B站推送@ / #关闭B站推送@\n远程开关：#开启群B站推送@ 群号\n@哪些类型在 bilibiliPushAt.yaml 里设置哦";
+
+  if (e.msg.includes("开启")) {
+    info.atAll = true;
+    savePushJson();
+    Bot.logger?.mark(`[liulian-plugin]开启B站推送@:${pushID}`);
+    e.reply(`这里的B站推送@全体开启了哦~\n之后推送时会按 bilibiliPushAt.yaml 里配置的类型@全体\n\n${usage}`);
+  }
+
+  if (e.msg.includes("关闭")) {
+    info.atAll = false;
+    savePushJson();
+    Bot.logger?.mark(`[liulian-plugin]关闭B站推送@:${pushID}`);
+    e.reply(`这里的B站推送@全体关闭了~\n想再开启就发 #开启B站推送@ 哦`);
+  }
+
+  return true;
+}
+
+// (开启|关闭)群B站推送@ 群号，master远程开关指定群
+export async function changeGroupBiliPushAt(e) {
+  if (!e.isMaster) {
+    return false;
+  }
+
+  let commands = e.msg.split("群B站推送@");
+  let command = commands[0];
+  let groupID = commands[1].trim();
+  if (!groupID) {
+    e.reply(`群ID呢？没有群ID我可干不了这活\n示例：${command}群B站推送@ 254740428`);
+    return true;
+  }
+  if (isNaN(Number(groupID))) {
+    e.reply(`${groupID} ←这东西真的是群ID么？\n示例：${command}群B站推送@ 254740428`);
+    return true;
+  }
+
+  let group = liulianSafe.gl.get(Number(groupID));
+  if (!group) {
+    e.reply(`${botname}不在这个群哦`);
+    return true;
+  }
+  if (!PushBilibiliDynamic[groupID]) {
+    e.reply(`这个群还没开启过B站推送呢\n先发 ${command}群B站推送 ${groupID} 开启吧`);
+    return true;
+  }
+
+  if (command.includes("开启")) {
+    PushBilibiliDynamic[groupID].atAll = true;
+  } else if (command.includes("关闭")) {
+    PushBilibiliDynamic[groupID].atAll = false;
+  } else {
+    return false;
+  }
+
+  savePushJson();
+  Bot.logger?.mark(`[liulian-plugin]${command}B站推送@:${groupID}`);
+  e.reply(`【${group.group_name}】设置${command}推送@成功~\n\n本群开关：#开启B站推送@ / #关闭B站推送@\n远程开关：#开启群B站推送@ 群号\n@哪些类型在 bilibiliPushAt.yaml 里设置哦`);
   return true;
 }
 
@@ -1519,8 +1608,13 @@ async function sendDynamic(info, biliUser, list) {
       }
 
       if (info.isGroup) {
+        let sendMsg = msg;
+        // 群开启了推送@且该类型在配置里允许时，消息头部加@全体
+        if (info.atAll && isTypeAtAll(val.type)) {
+          sendMsg = [segment.at("all"), ...msg];
+        }
         await Bot.pickGroup(pushID)
-          .sendMsg(msg)
+          .sendMsg(sendMsg)
           .catch((err) => {
             Bot.logger?.error(`[liulian-plugin]B站推送：群[${pushID}]推送失败: ${err.message}`);
             return pushAgain(pushID, msg);
@@ -1784,6 +1878,28 @@ function getSendType(info) {
   if (BilibiliPushConfig.sendType && BilibiliPushConfig.sendType != "default") return BilibiliPushConfig.sendType;
   if (info.sendType) return info.sendType;
   return "default";
+}
+
+// 动态类型与@配置键的对应关系
+const DynamicTypeAtMap = {
+  DYNAMIC_TYPE_AV: "av",
+  DYNAMIC_TYPE_WORD: "word",
+  DYNAMIC_TYPE_DRAW: "draw",
+  DYNAMIC_TYPE_ARTICLE: "article",
+  DYNAMIC_TYPE_LIVE_RCMD: "live",
+  DYNAMIC_TYPE_FORWARD: "forward",
+};
+
+// 读取@全体类型配置，判断该类型动态是否允许@全体
+function isTypeAtAll(dynamicType) {
+  const key = DynamicTypeAtMap[dynamicType];
+  if (!key) return false;
+  try {
+    const cfg = config.getconfig('bilibiliPush', 'bilibiliPushAt', 'config');
+    return cfg?.At?.[key] === true;
+  } catch (err) {
+    return false;
+  }
 }
 
 // B站推送拦截关键词
