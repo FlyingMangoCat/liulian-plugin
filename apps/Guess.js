@@ -68,10 +68,31 @@ function judgeAnswer(names, answer, level = 0) {
   return 0;
 }
 // 上传音频文件
-export async function uploadRecord(url) {
+// 下载音频并校验内容：网易云对无版权/已下架歌曲的外链会302到404页返回HTML，
+// 不校验就会把网页当mp3写盘，发语音时转码失败；非音频一律返回null，由调用方明示失败
+async function downloadAudio(url) {
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow' });
+    if (!response.ok) return null;
+    const ctype = (response.headers.get('content-type') || '').toLowerCase();
+    if (ctype.includes('html') || ctype.includes('text')) return null;
     const buffer = await response.buffer();
+    // 真歌曲远大于错误页/占位文件；再查文件头：ID3标签或MPEG帧同步（0xFFE连续11位）
+    if (!buffer || buffer.length < 100 * 1024) return null;
+    const isId3 = buffer.slice(0, 3).toString() === 'ID3';
+    const isMpeg = buffer.length > 1 && buffer[0] === 0xFF && (buffer[1] & 0xE0) === 0xE0;
+    if (!isId3 && !isMpeg) return null;
+    return buffer;
+  } catch (error) {
+    console.error('下载音频失败:', error);
+    return null;
+  }
+}
+
+export async function uploadRecord(url) {
+  const buffer = await downloadAudio(url);
+  if (!buffer) return null;
+  try {
     const tempPath = path.join(_path, 'temp', `music_${Date.now()}.mp3`);
 
     // 确保temp目录存在
@@ -672,8 +693,9 @@ export async function guessmusic(e) {
     return true;
   }
   let pid = playlists[Math.floor(Math.random() * playlists.length)]
-  let song = null
-  // 主接口取歌
+  // 候选歌单：主接口取整单歌曲，主接口挂掉时备用接口接管，统一走下载校验取歌
+  let candidates = []
+  // 主接口取歌单全部歌曲（音频链接统一走备用接口url端点，官方外链已失效）
   try {
     let listRes = await(await fetch(`https://music.163.com/api/v6/playlist/detail?id=${pid}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).json()
     let allIds = listRes && listRes.playlist && listRes.playlist.trackIds ? listRes.playlist.trackIds.map(t => t.id) : []
@@ -682,41 +704,75 @@ export async function guessmusic(e) {
       let c = JSON.stringify(allIds.map(id => ({ id })))
       let detailRes = await(await fetch(`https://music.163.com/api/v3/song/detail?c=${encodeURIComponent(c)}`, { headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://music.163.com' } })).json()
       let songs = detailRes && detailRes.songs ? detailRes.songs : []
-      if (songs.length) {
-        let track = songs[Math.floor(Math.random() * songs.length)]
-        song = {
+      songs.forEach(track => {
+        if (!track || !track.id) return;
+        candidates.push({
+          id: String(track.id),
           name: track.name,
-          url: `https://music.163.com/song/media/outer/url?id=${track.id}.mp3`,
+          url: `https://api.injahow.cn/meting/?server=netease&type=url&id=${track.id}`,
           artist: (track.ar || []).map(a => a.name).join('/')
-        }
-      }
+        })
+      })
     }
   } catch (err) {
-    song = null
+    console.error('歌单主接口取歌失败:', err);
   }
   // 主接口不可用时，使用备用歌单接口取歌（同样按歌单取歌，不降级功能）
-  if (!song) {
+  if (!candidates.length) {
     try {
       let backupRes = await(await fetch(`https://api.injahow.cn/meting/?type=playlist&id=${pid}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).json()
       if (Array.isArray(backupRes) && backupRes.length) {
-        let track = backupRes[Math.floor(Math.random() * backupRes.length)]
-        song = {
-          name: track.name,
-          url: track.url,
-          artist: track.artist
-        }
+        backupRes.forEach(track => {
+          if (!track || !track.url) return;
+          let idMatch = String(track.url).match(/[?&]id=(\d+)/)
+          candidates.push({
+            id: idMatch ? idMatch[1] : String(track.name),
+            name: track.name,
+            url: track.url,
+            artist: track.artist
+          })
+        })
       }
     } catch (err) {
-      song = null
+      console.error('歌单备用接口取歌失败:', err);
+    }
+  }
+  if (!candidates.length) {
+    e.reply('获取歌曲失败，请稍后重试');
+    return true;
+  }
+  // 打乱后逐首下载校验，命中第一首可用歌曲即止；会员独占/无版权/下架的歌下载校验不通过自动换下一首
+  lodash.shuffle(candidates)
+  let song = null
+  let audioBuf = null
+  for (let cand of candidates) {
+    let buffer = await downloadAudio(cand.url)
+    if (buffer) {
+      song = cand
+      audioBuf = buffer
+      break;
     }
   }
   if (!song) {
-    e.reply('获取歌曲失败，请稍后重试');
+    e.reply('歌曲音频获取失败（可能是会员独占或已下架），请稍后重试');
     return true;
   }
    console.log("歌名是:"+song.name);
     e.reply( `游戏开始啦,请听语音猜出歌名！\n游戏区分大小写,猜的歌名必须跟答案一样才算你对噢~\n结束游戏指令【投降】`,true);
-    e.reply(await uploadRecord(song.url));
+    // 校验通过的音频落盘发语音
+    try {
+      const tempPath = path.join(_path, 'temp', `music_${Date.now()}.mp3`);
+      const tempDir = path.join(_path, 'temp');
+      if (!fs.existsSync(tempDir)) {
+        fs.mkdirSync(tempDir, { recursive: true });
+      }
+      fs.writeFileSync(tempPath, audioBuf);
+      e.reply(segment.record(tempPath));
+    } catch (error) {
+      console.error('上传音频失败:', error);
+      e.reply('歌曲音频发送失败，请稍后重试');
+      return true;
+    }
     setTimeout(() => {
       e.reply(`提示：\n歌手:${song.artist}`);
     }, 2000)//毫秒数
