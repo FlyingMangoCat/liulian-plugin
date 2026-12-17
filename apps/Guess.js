@@ -42,7 +42,6 @@ function roundFinish(guessConfig) {
 
 const GAME_TIME_OUT = 30//游戏时长(秒)
 const _path = process.cwd();
-let music = Cfg.get('sys.musicList'); //这里改网易云的歌单
 // 出题解析辅助：按条目首位（官方名）精确匹配 ID，图片名=官方名=首位强对应，不走会被覆盖的全局别名表
 function findOfficialId(map, name) {
   for (const [id, names] of Object.entries(map)) {
@@ -665,8 +664,9 @@ export async function guessmusic(e) {
     e.reply('猜歌名正在进行哦!')
     return true;
   }
-  // 从配置的网易云歌单中随机取歌
-  let playlists = music && music.length ? music : null
+  // 从配置的网易云歌单中随机取歌（每次出题实时读取，修改设置立即生效）
+  let musicCfg = Cfg.get('sys.musicList')
+  let playlists = Array.isArray(musicCfg) && musicCfg.length ? musicCfg : null
   if (!playlists) {
     e.reply('未配置网易云歌单，请先通过 #榴莲设置网易云歌单 配置');
     return true;
