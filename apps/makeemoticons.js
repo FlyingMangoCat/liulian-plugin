@@ -6,6 +6,7 @@
 
 import fetch from "node-fetch";
 import { signedJsonRequestTryOwners, signedRawRequestTryOwners } from "../components/memberAuth.js";
+import { count } from "./telemetry.js";
 
 // 命令规则定义
 export const rule = {
@@ -245,6 +246,7 @@ export async function biaoQing(e) {
     }
   }
   if (!hit) return false;
+  count('表情制作', 'biaoQing'); // 遥测口径：关键词命中进入制作流程的真实触发（非消息经过量）
 
   // 确定素材目标：图片 > @用户 > 自己；无目标且无图片素材不响应（避免空 QQ 请求）
   let targetQq = '';

@@ -1701,15 +1701,17 @@ exportedFunctions.ai = ai;
 exportedFunctions.ai_reset_memory = ai_reset_memory;
 
 // 功能分布计数映射：handler 函数名 → 功能族（ct 外层键）；内层键即函数名本身，与代码零漂移
-// 未映射的 handler 不计数；Check 类内部校验函数（answerCheck/guessAvatarCheck 等）无触发面，不映射
-// qmp/biaoQing/lp/randomQA 归属待确认，暂不映射
+// 包装层在规则命中时计数，故此处只允许映射命令级正则的 handler；全量监听 handler
+// （reg 为 (.*) / [\s\S]* 等，接住所有消息、函数内自过滤）与 Check 类内部校验函数一律不映射，
+// 避免把消息经过量计成功能触发量；它们的真实触发面在函数内对应命中点埋 count
+// 未映射的 handler 不计数；qmp/lp/randomQA 归属待复核
 const CT_MAP = {
   help: '帮助查询', maphelp: '地下地图', pluginhelp: '帮助查询', tangyuanhelp: '帮助查询',
   sysCfg: '插件管理', 哪个群友是我老婆: '娶群友', checkIn: '打卡',
   updateLiulianPlugin: '插件管理', updateRes: '插件管理', cj: '插件管理',
-  JsPlugins: '插件管理', PluginsList: '插件管理', WarehPluginsList: '插件管理',
+  PluginsList: '插件管理', WarehPluginsList: '插件管理',
   RemovePlugins: '插件管理', LoadPlugins: '插件管理', DeletePlugins: '插件管理',
-  HelpMenu: '插件管理', v3JsPlugins: '插件管理', v3PluginsList: '插件管理',
+  HelpMenu: '插件管理', v3PluginsList: '插件管理',
   v3WarehPluginsList: '插件管理', v3RemovePlugins: '插件管理', v3LoadPlugins: '插件管理',
   v3DeletePlugins: '插件管理', v3HelpMenu: '插件管理',
   liulian_status: '插件管理', ai_reset_memory: '插件管理', fakeMessage: '插件管理',
@@ -1727,13 +1729,13 @@ const CT_MAP = {
   sm19: '地下地图', sm20: '地下地图', sm21: '地下地图', sm22: '地下地图', sm23: '地下地图',
   mapnumber: '地下地图',
   chuochuo: '随机表情',
-  上传: '随机表情', biaoQingHelp: '表情制作', biaoQing: '表情制作', qmp: '群名片',
+  上传: '随机表情', biaoQingHelp: '表情制作', qmp: '群名片',
   FuckingChatterbox: '寻找大水逼',
   guessAvatar: '猜角色', starguessAvatar: '猜角色', zzzguessAvatar: '猜角色',
   wwguessAvatar: '猜角色', nteguessAvatar: '猜角色', guessRankCmd: '猜角色排名',
   guessmusic: '猜歌名', miyu: '猜谜语', randomQA: '派蒙题库',
-  memberBind: '会员', memberBindKey: '会员', memberStatus: '会员',
-  groupRest: '群聊闭嘴', toShutUp: '群聊闭嘴', openYourMouth: '群聊闭嘴', determineIfYouShutUp: '群聊闭嘴',
+  memberBind: '会员', memberStatus: '会员',
+  groupRest: '群聊闭嘴', toShutUp: '群聊闭嘴', openYourMouth: '群聊闭嘴',
   godEyesFUN: '神之眼', headPortraitFUN: '头像',
   HitMe: '打我', CeShi: '进退群通知',
   dutang: '毒鸡汤', caihongpi: '彩虹屁', saylove: '土味情话', joke: '笑话',

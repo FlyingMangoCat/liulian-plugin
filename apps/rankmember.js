@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import bcommon from "../components/bcommon.js";
 import { liulianSafe } from "../components/liulianSafe.js";
 import { DATA_DIR, getSecret, getOwnerQqs, readMember, saveMember, signedJsonRequest, signedJsonRequestTryOwners } from "../components/memberAuth.js";
+import { count } from "./telemetry.js";
 
 // 会员密钥与排名系统对接：凭据/签名/请求统一走 components/memberAuth.js
 const MEMBER_FILE = path.join(DATA_DIR, 'member.json');
@@ -169,6 +170,7 @@ export async function memberBindKey(e) {
     saveMember({ secret, expiry: data.expiresAt || 0 });
     const days = data.remainingDays != null ? data.remainingDays : Math.ceil((data.expiresAt - Date.now()) / 86400000);
     logger.mark(`[榴莲会员] 密钥绑定成功，有效期至 ${data.expiresAt ? new Date(data.expiresAt).toLocaleString('zh-CN', { hour12: false }) : '未知'}`);
+    count('会员', 'memberBindKey'); // 遥测口径：密钥验证通过并落盘的真实绑定（非消息经过量）
     e.reply(`绑定成功，会员剩余 ${days} 天`);
   } catch (err) {
     saveMember(null);

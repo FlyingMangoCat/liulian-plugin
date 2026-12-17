@@ -4,6 +4,7 @@ import fetch from "node-fetch";
 import { promisify } from "util";
 import { pipeline } from "stream";
 import path from 'path';
+import { count } from "./telemetry.js";
 
 const _path = process.cwd();//项目路径
 var filesNameA = [];//存放js文件名称的数组
@@ -77,6 +78,7 @@ export async function JsPlugins(e) {
   if (e.file.name.includes("json")) {
     return false
   }
+  count('插件管理', 'JsPlugins'); // 遥测口径：主人js文件真实进入安装流程（非消息经过量）
   let path = "lib/example/";
   if (!fs.existsSync(path)) { e.reply("插件目录不存在！"); }
   let textPath = `${path}${e.file.name}`;
