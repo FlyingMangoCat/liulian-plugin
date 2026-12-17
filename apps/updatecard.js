@@ -83,6 +83,11 @@ export const rule = {
 
 export async function qmp (e){
   try {
+    if (!e.isMaster) {
+      e.reply('只有主人才能命令榴莲哦~')
+      return true
+    }
+
     if (!/榴莲/.test(e.msg) && !Cfg.get('sys.qmp', false))  {
       if (featureOffReply(e, 'sys.qmp')) e.reply (`该功能已被关闭，请通过榴莲设置开启！`)
       return false
