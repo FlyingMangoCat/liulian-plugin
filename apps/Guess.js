@@ -67,7 +67,17 @@ function judgeAnswer(names, answer, level = 0) {
   if (names.includes(answer)) return 1 + level;
   return 0;
 }
-// 上传音频文件
+// 音源接口链（Meting 兼容，逐个尝试直到下载校验通过）：qijieya 主源（可完整解析会员歌），injahow 备源，moeyao 末备（仅音源端点可用）
+const MUSIC_URL_SOURCES = [
+  'https://api.qijieya.cn/meting/?server=netease&type=url&id=',
+  'https://api.injahow.cn/meting/?server=netease&type=url&id=',
+  'https://api.moeyao.cn/meting/?server=netease&type=url&id=',
+]
+// 歌单接口链（主接口挂掉时逐个兜底）：moeyao 歌单端点返回带 PHP 警告的脏 JSON，不入链
+const MUSIC_PL_SOURCES = [
+  'https://api.qijieya.cn/meting/?type=playlist&id=',
+  'https://api.injahow.cn/meting/?type=playlist&id=',
+]
 // 下载音频并校验内容：网易云对无版权/已下架歌曲的外链会302到404页返回HTML，
 // 不校验就会把网页当mp3写盘，发语音时转码失败；非音频一律返回null，由调用方明示失败
 async function downloadAudio(url) {
@@ -89,6 +99,7 @@ async function downloadAudio(url) {
   }
 }
 
+// 上传音频文件
 export async function uploadRecord(url) {
   const buffer = await downloadAudio(url);
   if (!buffer) return null;
@@ -695,7 +706,7 @@ export async function guessmusic(e) {
   let pid = playlists[Math.floor(Math.random() * playlists.length)]
   // 候选歌单：主接口取整单歌曲，主接口挂掉时备用接口接管，统一走下载校验取歌
   let candidates = []
-  // 主接口取歌单全部歌曲（音频链接统一走备用接口url端点，官方外链已失效）
+  // 主接口取歌单全部歌曲（音频下载走音源接口链，官方外链已失效）
   try {
     let listRes = await(await fetch(`https://music.163.com/api/v6/playlist/detail?id=${pid}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).json()
     let allIds = listRes && listRes.playlist && listRes.playlist.trackIds ? listRes.playlist.trackIds.map(t => t.id) : []
@@ -709,7 +720,6 @@ export async function guessmusic(e) {
         candidates.push({
           id: String(track.id),
           name: track.name,
-          url: `https://api.injahow.cn/meting/?server=netease&type=url&id=${track.id}`,
           artist: (track.ar || []).map(a => a.name).join('/')
         })
       })
@@ -717,40 +727,47 @@ export async function guessmusic(e) {
   } catch (err) {
     console.error('歌单主接口取歌失败:', err);
   }
-  // 主接口不可用时，使用备用歌单接口取歌（同样按歌单取歌，不降级功能）
+  // 主接口不可用时，歌单接口链逐个兜底取歌
   if (!candidates.length) {
-    try {
-      let backupRes = await(await fetch(`https://api.injahow.cn/meting/?type=playlist&id=${pid}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).json()
-      if (Array.isArray(backupRes) && backupRes.length) {
-        backupRes.forEach(track => {
-          if (!track || !track.url) return;
-          let idMatch = String(track.url).match(/[?&]id=(\d+)/)
-          candidates.push({
-            id: idMatch ? idMatch[1] : String(track.name),
-            name: track.name,
-            url: track.url,
-            artist: track.artist
+    for (let plSrc of MUSIC_PL_SOURCES) {
+      try {
+        let backupRes = await(await fetch(`${plSrc}${pid}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).json()
+        if (Array.isArray(backupRes) && backupRes.length) {
+          backupRes.forEach(track => {
+            if (!track || !track.url) return;
+            let idMatch = String(track.url).match(/[?&]id=(\d+)/);
+            if (!idMatch) return; // 无数字ID无法走音源链，跳过
+            candidates.push({ id: idMatch[1], name: track.name, artist: track.artist })
           })
-        })
+          if (candidates.length) break;
+        }
+      } catch (err) {
+        console.error(`歌单接口取歌失败(${plSrc}):`, err);
       }
-    } catch (err) {
-      console.error('歌单备用接口取歌失败:', err);
     }
   }
   if (!candidates.length) {
     e.reply('获取歌曲失败，请稍后重试');
     return true;
   }
-  // 打乱后逐首下载校验，命中第一首可用歌曲即止；会员独占/无版权/下架的歌下载校验不通过自动换下一首
+  // 打乱后逐首逐源下载校验，命中第一首可用歌曲即止；会员歌优先完整解析源，实在取不到才落下一源（可能是试听片段）；尝试次数设上限防止连续刷公共接口
   lodash.shuffle(candidates)
   let song = null
   let audioBuf = null
+  let attempts = 0
+  const MAX_DOWNLOAD_ATTEMPTS = 12
   for (let cand of candidates) {
-    let buffer = await downloadAudio(cand.url)
-    if (buffer) {
-      song = cand
-      audioBuf = buffer
-      break;
+    // 已命中可用歌曲或达到尝试上限即停止，命中后不再继续刷其余歌曲
+    if (song || attempts >= MAX_DOWNLOAD_ATTEMPTS) break;
+    for (let src of MUSIC_URL_SOURCES) {
+      attempts++;
+      let buffer = await downloadAudio(src + cand.id)
+      if (buffer) {
+        song = cand
+        audioBuf = buffer
+        break;
+      }
+      if (attempts >= MAX_DOWNLOAD_ATTEMPTS) break;
     }
   }
   if (!song) {
