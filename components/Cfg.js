@@ -13,17 +13,24 @@ try {
   // do nth
 }
 
+// 原子落盘：先写 .tmp 再 rename 覆盖，进程在写一半崩溃时 cfg.json 保持完好（旧内容或新内容，不会截断）
+function atomicWriteJson () {
+  const tmpPath = _cfgPath + 'cfg.json.tmp'
+  fs.writeFileSync(tmpPath, JSON.stringify(cfg, null, '\t'))
+  fs.renameSync(tmpPath, _cfgPath + 'cfg.json')
+}
+
 let Cfg = {
   get (rote, def = '') {
     return lodash.get(cfg, rote, def)
   },
   set (rote, val) {
     lodash.set(cfg, rote, val)
-    fs.writeFileSync(_cfgPath + 'cfg.json', JSON.stringify(cfg, null, '\t'))
+    atomicWriteJson()
   },
   del (rote) {
     lodash.set(cfg, rote, undefined)
-    fs.writeFileSync(_cfgPath + 'cfg.json', JSON.stringify(cfg, null, '\t'))
+    atomicWriteJson()
   },
   scale (pct = 1) {
     let scale = Cfg.get('sys.scale', 100)
