@@ -9,13 +9,18 @@ const NAME_SOURCE = 'botname'
 const cfgBot = config.getconfig('liulian', 'botname', 'config')
 const botname = (cfgBot && cfgBot.botname) || ''
 
-// 拼名片名：手动/自动两条路径共用，格式统一为 `名字｜系统占用xx.xx%`（全角竖线）
+// 名片文案占位符：自定义入口（聊天命令/配置文件）暂缓，当前改这里一行即可换文案；
+// 接入配置后此处换成 Cfg.get('sys.qmpPrefix', CARD_PREFIX_DEFAULT) 单一读取口
+const CARD_PREFIX_DEFAULT = '系统占用'
+const CARD_PREFIX = CARD_PREFIX_DEFAULT
+
+// 拼名片名：手动/自动两条路径共用，格式统一为 `名字｜文案xx.xx%`（全角竖线）
 function buildCardName() {
   const totalMem = os.totalmem();
   const freeMen = os.freemem();
   const persent = (totalMem - freeMen) / totalMem * 100;
   const name = NAME_SOURCE === 'realtime' ? liulianSafe.nickname : botname;
-  return `${name}｜系统占用${persent.toFixed(2)}%`;
+  return `${name}｜${CARD_PREFIX}${persent.toFixed(2)}%`;
 }
 
 // 带超时的 Promise 包装函数
