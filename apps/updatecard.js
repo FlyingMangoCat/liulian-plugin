@@ -2,8 +2,21 @@ import os from 'os';
 import schedule from "node-schedule";
 import { Cfg, liulianSafe } from '#liulian'
 import { featureOffReply } from "../components/bcommon.js"
+import config from "../model/config/config.js"
 
-let botname = ''//这里改成bot的名字
+// 名字来源二选一：'realtime'=实时QQ昵称（可被篡改，2022年"荒泷天下第一绿斗"事件源头），'botname'=botname.yaml配置（默认"榴莲"，全项目惯例）。切换开关暂缓，当前默认 botname
+const NAME_SOURCE = 'botname'
+const cfgBot = config.getconfig('liulian', 'botname', 'config')
+const botname = (cfgBot && cfgBot.botname) || ''
+
+// 拼名片名：手动/自动两条路径共用，格式统一为 `名字｜系统占用xx.xx%`（全角竖线）
+function buildCardName() {
+  const totalMem = os.totalmem();
+  const freeMen = os.freemem();
+  const persent = (totalMem - freeMen) / totalMem * 100;
+  const name = NAME_SOURCE === 'realtime' ? liulianSafe.nickname : botname;
+  return `${name}｜系统占用${persent.toFixed(2)}%`;
+}
 
 // 带超时的 Promise 包装函数
 function withTimeout(promise, timeoutMs = 5000) {
@@ -35,43 +48,43 @@ async function updateGroupCard(groupId, cardName) {
   }
 }
 
-// 定时任务 - 暂时禁用，避免影响其他指令
-// schedule.scheduleJob("0 0/10 * * * ?", async () =>{
-//   try {
-//     if (!Cfg.get('sys.qmp', false)) {
-//       return false
-//     }
-//
-//     const totalMem = os.totalmem();
-//     const freeMen = os.freemem();
-//     let persent = (totalMem - freeMen) / totalMem * 100;
-//
-//     console.log(`[更新群名片] 定时任务开始，系统占用: ${persent.toFixed(2)}%`)
-//
-//     const cardName = `${botname || liulianSafe.nickname}｜系统占用${persent.toFixed(2)}%`
-//     const groups = Array.from(liulianSafe.gl.keys())
-//
-//     if (groups.length === 0) {
-//       console.log(`[更新群名片] 没有群需要更新`)
-//       return true
-//     }
-//
-//     console.log(`[更新群名片] 准备更新 ${groups.length} 个群的名片`)
-//
-//     // 使用 Promise.allSettled 并发执行，避免阻塞
-//     const promises = groups.map(groupId => updateGroupCard(groupId, cardName))
-//     const results = await Promise.allSettled(promises)
-//
-//     const successCount = results.filter(r => r.status === 'fulfilled' && r.value.success).length
-//     const failCount = results.length - successCount
-//
-//     console.log(`[更新群名片] 定时任务完成，成功: ${successCount}, 失败: ${failCount}`)
-//     return true
-//   } catch (e) {
-//     console.error(`[更新群名片] 定时任务执行失败:`, e)
-//     return false
-//   }
-// })
+// 自动更新全群名片（定时任务）
+// 开关 sys.qmpAuto 默认关闭；每次触发时实时读取，改开关无需重启
+schedule.scheduleJob("0 0/10 * * * ?", async () => {
+  try {
+    if (!Cfg.get('sys.qmpAuto', false)) {
+      return false
+    }
+
+    if (Array.from(liulianSafe.gl.keys()).length === 0) {
+      console.log(`[更新群名片] 定时任务：没有群需要更新`)
+      return true
+    }
+
+    const cardName = buildCardName()
+    console.log(`[更新群名片] 定时任务开始，${cardName}`)
+
+    const { successCount, failCount } = await refreshAllGroupCards(cardName)
+
+    console.log(`[更新群名片] 定时任务完成，成功: ${successCount}, 失败: ${failCount}`)
+    return true
+  } catch (e) {
+    console.error(`[更新群名片] 定时任务执行失败:`, e)
+    return false
+  }
+})
+
+// 手动/自动共用的刷名片流程：拼名字 -> 逐群 setCard -> 返回成功/失败计数
+async function refreshAllGroupCards(cardName) {
+  const groups = Array.from(liulianSafe.gl.keys())
+  if (groups.length === 0) return { total: 0, successCount: 0, failCount: 0 }
+
+  const promises = groups.map(groupId => updateGroupCard(groupId, cardName))
+  const results = await Promise.allSettled(promises)
+
+  const successCount = results.filter(r => r.status === 'fulfilled' && r.value.success).length
+  return { total: groups.length, successCount, failCount: groups.length - successCount }
+}
 
 export const rule = {
   qmp : {
@@ -93,13 +106,6 @@ export async function qmp (e){
       return false
     }
 
-    const totalMem = os.totalmem();
-    const freeMen = os.freemem();
-    let persent = (totalMem - freeMen) / totalMem * 100;
-
-    console.log(`[更新群名片] 手动触发，系统占用: ${persent.toFixed(2)}%`)
-
-    const cardName = `${botname}|系统占用${persent.toFixed(2)}%`
     const groups = Array.from(liulianSafe.gl.keys())
 
     if (groups.length === 0) {
@@ -107,14 +113,11 @@ export async function qmp (e){
       return true
     }
 
+    const cardName = buildCardName()
+    console.log(`[更新群名片] 手动触发，${cardName}，共 ${groups.length} 个群`)
     e.reply(`准备更新 ${groups.length} 个群的名片...`)
 
-    // 使用 Promise.allSettled 并发执行
-    const promises = groups.map(groupId => updateGroupCard(groupId, cardName))
-    const results = await Promise.allSettled(promises)
-
-    const successCount = results.filter(r => r.status === 'fulfilled' && r.value.success).length
-    const failCount = results.length - successCount
+    const { successCount, failCount } = await refreshAllGroupCards(cardName)
 
     console.log(`[更新群名片] 完成，成功: ${successCount}, 失败: ${failCount}`)
     e.reply(`更新完成，成功: ${successCount}, 失败: ${failCount}`)
