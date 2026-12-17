@@ -22,7 +22,7 @@ const NON_BOOLEAN_KEYS = [
   'sys.PluginName',
   'sys.adProbability',
   'sys.musicList',
-  // 'sys.qmpPrefix',  // 名片文案自定义接入后取消注释
+  'sys.qmpPrefix',
 ];
 
 const failures = [];

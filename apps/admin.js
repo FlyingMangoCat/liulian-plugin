@@ -8,6 +8,7 @@ let cfgMap = {
   帮助: 'sys.help',
   随机表情: 'sys.bq',
   打卡: 'sys.dk',
+  名片前缀: 'sys.qmpPrefix',
   名片自动更新: 'sys.qmpAuto',
   群名片: 'sys.qmp',
   打我: 'sys.dw',
@@ -101,6 +102,15 @@ export async function sysCfg (e, { render }) {
       } else {
         val = null;
       }
+		} else if(cfgKey === "sys.qmpPrefix"){
+      // 名片文案：文本 trim 后原样存；"重置/默认"删键回默认"系统占用"；空值不修改
+      val = val.trim();
+      if (val === '重置' || val === '默认') {
+        Cfg.del(cfgKey);
+        val = null; // 必须置 null，否则下方 val!==null 成立会把"重置"重新 set 回去
+      } else if (!val) {
+        val = null;
+      }
 		} else {
       val = !/关闭/.test(val)
     }
@@ -117,6 +127,7 @@ export async function sysCfg (e, { render }) {
     dw: getStatus('sys.dw', true),
     qmp: getStatus('sys.qmp', true),
     qmpAuto: getStatus('sys.qmpAuto', false),
+    qmpPrefix: Cfg.get('sys.qmpPrefix', '系统占用'),
     wife: Cfg.get('sys.wife', 1),
     imgPlus: fs.existsSync(imgPath),
     xx: getStatus('sys.xx', true),
