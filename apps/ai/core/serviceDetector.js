@@ -102,9 +102,11 @@ class ServiceDetector {
             available: this.isAvailable,
             lastCheck: this.lastCheckTime,
             service: {
-                url: provider.isApiMode
-                    ? (config.ai?.api?.base_url || '')
-                    : (config.ai?.local?.api_url || ''),
+                url: provider.isForumMode
+                    ? '榴莲论坛 AI 开放 API'
+                    : provider.isApiMode
+                        ? (config.ai?.api?.base_url || '')
+                        : (config.ai?.local?.api_url || ''),
                 available: this.isAvailable
             },
             models: modelStatus

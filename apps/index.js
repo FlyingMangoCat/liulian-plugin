@@ -206,6 +206,7 @@ kt2,
 import { groupRest } from "./groupRest.js"
 import { qmp } from "./updatecard.js"
 import { memberBind, memberBindKey, memberStatus } from "./rankmember.js"
+import { aiKeyBind, aiKeyBindKey } from "./aikey.js"
 
 export {
     help,
@@ -475,6 +476,17 @@ let rule = {
         describe: '【#管理】榴莲会员状态查询'
     },
         memberBindKey: {
+        reg: '[\\s\\S]*',
+        priority: 0,
+        log: false, // 全量监听规则，仅处理绑定等待态，不打匹配日志避免刷屏
+        describe: ""
+    },
+        aiKeyBind: {
+        reg: '^#?榴莲绑定AI密钥',
+        priority: 5,
+        describe: '【#管理】榴莲AI密钥绑定（仅主人私信）'
+    },
+        aiKeyBindKey: {
         reg: '[\\s\\S]*',
         priority: 0,
         log: false, // 全量监听规则，仅处理绑定等待态，不打匹配日志避免刷屏
@@ -1671,6 +1683,7 @@ const exportedFunctions = {
     sm11, sm12, sm13, sm14, sm15, sm16, sm17, sm18, sm19,
     sm20, sm21, sm22, sm23, fakeMessage, random, chuochuo,
     FuckingChatterbox, guessAvatar, guessAvatarCheck, memberBind, memberBindKey, memberStatus,
+    aiKeyBind, aiKeyBindKey,
     zzzguessAvatar, zzzguessAvatarCheck, wwguessAvatar, wwguessAvatarCheck, nteguessAvatar, nteguessAvatarCheck, groupRest, godEyesFUN,
     headPortraitFUN, qmp, biaoQing, biaoQingHelp, fabing,
     lp, setu, dailyword, sentence, dailywordCheck, sentenceCheck, HitMe, CeShi, dutang,
@@ -1735,6 +1748,7 @@ const CT_MAP = {
   wwguessAvatar: '猜角色', nteguessAvatar: '猜角色', guessRankCmd: '猜角色排名',
   guessmusic: '猜歌名', miyu: '猜谜语', randomQA: '派蒙题库',
   memberBind: '会员', memberStatus: '会员',
+  aiKeyBind: 'AI密钥',
   groupRest: '群聊闭嘴', toShutUp: '群聊闭嘴', openYourMouth: '群聊闭嘴',
   godEyesFUN: '神之眼', headPortraitFUN: '头像',
   HitMe: '打我', CeShi: '进退群通知',

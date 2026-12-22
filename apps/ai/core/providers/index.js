@@ -1,6 +1,7 @@
 import config from '#liulian.config';
 import LocalProvider from './localProvider.js';
 import ApiProvider from './apiProvider.js';
+import ForumApiProvider from './forumApiProvider.js';
 
 // 接入层统一入口：根据配置选择接入方式，上层只依赖本入口的统一接口
 // 配置每次现读：impl 按当前配置惰性重建（配置签名变了才重建），ai.yaml 改完下一条消息即生效，
@@ -10,6 +11,7 @@ class Provider {
         this._impl = null;
         this._sig = '';
         this._isApiMode = false;
+        this._isForumMode = false;
     }
 
     _current() {
@@ -18,18 +20,33 @@ class Provider {
         const timeout = config.ai?.performance?.max_response_time || 30000;
         const sig = JSON.stringify([apiCfg, localCfg, timeout]);
         if (this._sig !== sig) {
-            this._isApiMode = !!(apiCfg.base_url && apiCfg.api_key);
-            this._impl = this._isApiMode
-                ? new ApiProvider({ ...apiCfg, timeout })
-                : new LocalProvider({ ...localCfg, timeout });
+            // 可选源判别（地址硬编码在各自 provider 里，配置只选源）；留空按默认顺序自动判：
+            // forum（有 api_key 即启用，绑定命令写入）> openai 兼容（base_url + api_key 齐全）> 本地 ollama；
+            // 显式 provider 值可覆盖自动判别
+            const isForum = !!apiCfg.api_key && (apiCfg.provider === 'forum' || !apiCfg.provider);
+            this._isForumMode = isForum;
+            // 显式取反赋值：源切换时旧标记必须清掉（if(isForum) 单赋会让 forum→openai 切换后
+            // isForumMode 残留 true，isApiMode 跟着误判，请求又发回 forum 地址）
+            this._isApiMode = !isForum && !!(apiCfg.base_url && apiCfg.api_key);
+            this._impl = isForum
+                ? new ForumApiProvider({ ...apiCfg, timeout })
+                : this._isApiMode
+                    ? new ApiProvider({ ...apiCfg, timeout })
+                    : new LocalProvider({ ...localCfg, timeout });
             this._sig = sig;
         }
         return this._impl;
     }
 
+    // 接口模式 = OpenAI 兼容接口 或 榴莲论坛开放 API 任一（服务可用性判定/模型表据此走接口分支）
     get isApiMode() {
         this._current();
-        return this._isApiMode;
+        return this._isApiMode || this._isForumMode;
+    }
+
+    get isForumMode() {
+        this._current();
+        return this._isForumMode;
     }
 
     async generate(model, prompt, options = {}) {
@@ -57,5 +74,5 @@ class Provider {
     }
 }
 
-export { Provider, LocalProvider, ApiProvider };
+export { Provider, LocalProvider, ApiProvider, ForumApiProvider };
 export default new Provider();

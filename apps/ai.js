@@ -7,6 +7,7 @@ import config from '#liulian.config';
 import * as chatState from '#liulian.chatState';
 import { getBrainCfg, isCloudConfigured } from './ai/core/cloudBrainClient.js';
 import { askBrain } from './ai/core/brain.js';
+import { takeForumErrorHint } from './ai/core/providers/forumApiProvider.js';
 import { count } from './telemetry.js';
 
 // 延迟初始化函数
@@ -107,6 +108,19 @@ function isCommandMessage(e) {
 // 云大脑未配置提示：只对主人提示一次（静默原则，不打扰群/私聊）
 let cloudHintSent = false;
 
+// AI 密钥问题提示（未绑定/调用失败）：同云大脑口径，只对主人提示一次
+let aiKeyHintSent = false;
+
+// 模型调用失败（forum 接入抛错被本地适配器吞成静默）时取挂起的错误提示对主人说一次；
+// 正常"大脑主动不接话"没有挂起提示，此处空操作；绑定成功/重新绑定后由绑定命令清掉旧提示
+function hintMasterOnError(e) {
+  if (!e.isMaster || aiKeyHintSent) return;
+  const hint = takeForumErrorHint();
+  if (!hint) return;
+  aiKeyHintSent = true;
+  e.reply(`榴莲AI：${hint}`, true).catch(() => {});
+}
+
 // 单飞锁：记录正在生成回复的会话（chatId），同一群同时只跑一次模型调用
 const generatingChats = new Set();
 
@@ -167,6 +181,17 @@ export async function ai(e) {
     if (e.isMaster && !cloudHintSent) {
       cloudHintSent = true;
       e.reply('榴莲AI：云大脑未配置（编辑 config/config/liulian/ai.yaml 的 brain 段填 base_url/api_key）', true).catch(() => {});
+    }
+    return false;
+  }
+
+  // 2.6 AI 密钥检查：forum 接入已启用但没绑密钥 → 主人提示一次，其余静默放行
+  //（绑定命令会同时写入 provider=forum 与 api_key，此分支只兜"手改配置只填了 provider"的半截状态）
+  const apiCfgCheck = config.ai?.api || {};
+  if (apiCfgCheck.provider === 'forum' && !apiCfgCheck.api_key) {
+    if (e.isMaster && !aiKeyHintSent) {
+      aiKeyHintSent = true;
+      e.reply('榴莲AI：AI密钥未绑定，请私信发送 #榴莲绑定AI密钥 绑定', true).catch(() => {});
     }
     return false;
   }
@@ -290,6 +315,7 @@ export async function ai(e) {
     // 静默时打原始回复前 60 字：基座模型不出结束符/乱吐标记时，日志能直接看见它说了什么
     if (r.silent || !r.reply) {
       console.log('[榴莲AI] 大脑未接话，静默放行 | 适配器返回:', JSON.stringify(r).substring(0, 120));
+      hintMasterOnError(e);
       chatState.markSilent(e);
       return false;
     }
@@ -401,6 +427,7 @@ export async function ai(e) {
     return true;
   } catch (error) {
     console.error('[榴莲AI] 处理失败:', error);
+    hintMasterOnError(e);
   } finally {
     generatingChats.delete(chatId);
   }

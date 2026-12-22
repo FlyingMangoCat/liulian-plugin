@@ -18,9 +18,14 @@ ai:
 
   # 通用接口配置（配置 base_url + api_key 后自动启用，优先于本地服务）
   api:
-    base_url: ""   # 接口地址，形如 https://xxx/v1
+    # 可选源（模型服务从哪家走，地址全部硬编码在代码里，配置只选源不改地址）：
+    #   "" / "openai" = OpenAI 兼容接口（用下面的 base_url + api_key，地址可自填）
+    #   "forum"       = 榴莲论坛 AI 开放 API（地址内置，只需 api_key；
+    #                   用 #榴莲绑定AI密钥 命令绑定密钥时自动写入本段，无需手改）
+    provider: ""
+    base_url: ""   # 接口地址，形如 https://xxx/v1（仅 openai 源自填；forum 源留空）
     api_key: ""    # 密钥
-    model: ""      # 默认模型
+    model: ""      # 默认模型（forum 源留空 = 平台默认模型）
     models:
       general: ""  # 通用模型
       code: ""     # 代码模型

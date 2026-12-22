@@ -21,7 +21,11 @@ export class ModelRouter {
             vision: 'moondream:latest'
         };
 
-        if (apiCfg.base_url && apiCfg.api_key) {
+        // forum 接入也读这份模型配置（改模型只改 api.models/api.model 一处，不新增配置位）；
+        // 启用条件与 provider 选择同口径：有 api_key 即算 forum 接口模式（源留空默认 forum 优先），
+        // 模型名留空时 provider 层不传 model 字段，平台默认模型兜底
+        const forumMode = !!apiCfg.api_key && (apiCfg.provider === 'forum' || !apiCfg.provider);
+        if (forumMode || (apiCfg.base_url && apiCfg.api_key)) {
             const fallback = apiCfg.model || '';
             return {
                 general: apiModels.general || fallback,
