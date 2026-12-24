@@ -1,10 +1,18 @@
 import config from '#liulian.config'
 import * as chatState from '#liulian.chatState'
+import provider from '#liulian.provider'
 import { chat as cloudChat, getBrainCfg } from './cloudBrainClient.js'
 
 // 大脑适配器层：门禁/决策/单飞锁/清理/分条发送是 ai.js 的通用链路，
 // "怎么拿到回复"按 brain.mode 在这里分流，接入方式换成什么都不影响后面
-// 统一口径：ask(e, msg) → { reply } | { silent:true }
+// 统一口径：ask(e, msg) → { reply, source } | { silent:true, source }
+// source = 回复实际从哪返回（cloud 后端地址 / provider 源类型+地址），日志打标排查用
+
+// cloud 源标：模型选择在后端，插件侧只知道后端地址这一级
+function cloudSource () {
+  const c = getBrainCfg()
+  return `cloud(${c.baseUrl || '?'})`
+}
 
 function chatIdOf (e) {
   return e.group_id ? `g${e.group_id}` : `p${e.user_id}`
@@ -28,15 +36,15 @@ async function askCloud (e, { messageContent, messageType, imageUrl }) {
     message: { type: messageType, text: messageContent, imageUrl: imageUrl || undefined },
     context, summary
   })
-  if (r.silent || !r.reply) return { silent: true }
-  return { reply: String(r.reply) }
+  if (r.silent || !r.reply) return { silent: true, source: cloudSource() }
+  return { reply: String(r.reply), source: cloudSource() }
 }
 
 // local 适配器：本地 ollama 模型，含目录复读兜底与取阅重试等本地特有行为
 // 静默出口统一走 silentExit：日志带上当时的 reply 状态，未接话死因不再无据可查
 function silentExit (where, reply) {
   console.log(`[榴莲AI] local 适配器静默[${where}] reply:`, JSON.stringify(reply ?? null).substring(0, 80))
-  return { silent: true }
+  return { silent: true, source: provider.sourceLabel }
 }
 
 async function askLocal (e, { messageContent, messageType, imageUrl, contextText }) {
@@ -82,7 +90,7 @@ async function askLocal (e, { messageContent, messageType, imageUrl, contextText
   } else {
     return silentExit('仅剩括号标记', reply)
   }
-  return { reply: String(reply) }
+  return { reply: String(reply), source: provider.sourceLabel }
 }
 
 export async function askBrain (e, msg) {

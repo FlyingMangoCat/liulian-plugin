@@ -49,6 +49,13 @@ class Provider {
         return this._isForumMode;
     }
 
+    // 当前生效接入源描述（源类型 + 实际地址）：回复日志打标用，排查每条回复实际从哪发出返回
+    get sourceLabel() {
+        const impl = this._current();
+        const kind = this._isForumMode ? 'forum' : (this._isApiMode ? 'openai' : 'ollama');
+        return `${kind}(${impl.baseUrl || impl.apiUrl || '?'})`;
+    }
+
     async generate(model, prompt, options = {}) {
         return this._current().generate(model, prompt, options);
     }
